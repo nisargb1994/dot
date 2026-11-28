@@ -20,7 +20,7 @@
     'light-bg': { label: 'White background', bg: '#ffffff', fg: '#121214', ring: '#c9cbd0' },
   };
   const swatch = st => `<svg viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="5" fill="${st.bg}" stroke="${st.ring || st.bg}"${st.dash ? ' stroke-dasharray="2.5 2"' : ''}/><text x="12" y="16.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="${st.fg}" font-family="-apple-system, Helvetica, Arial, sans-serif">Aa</text></svg>`;
-  const ALIGNS = ['left', 'center', 'right'];
+  const ALIGNS = ['left', 'center', 'right', 'justify'];
   // Shapes: square and circle keep 1:1 when resized; rectangle and triangle stretch freely.
   const SHAPES = {
     square:   { label: 'Square',    w: 200, h: 200, lock: true },
@@ -143,6 +143,7 @@
     alignLeft: svg('<path d="M4 6h16M4 10.5h10M4 15h16M4 19.5h10"/>'),
     alignCenter: svg('<path d="M4 6h16M7 10.5h10M4 15h16M7 19.5h10"/>'),
     alignRight: svg('<path d="M4 6h16M10 10.5h10M4 15h16M10 19.5h10"/>'),
+    alignJustify: svg('<path d="M4 6h16M4 10.5h16M4 15h16M4 19.5h10"/>'),
     shapes: svg('<rect x="3.5" y="11.5" width="9" height="9" rx="1.5"/><circle cx="16.5" cy="7.5" r="4"/>'),
     square: svg('<rect x="5" y="5" width="14" height="14" rx="1.5"/>'),
     rect: svg('<rect x="3" y="7" width="18" height="10" rx="1.5"/>'),
@@ -249,7 +250,9 @@
     }
     return it;
   }
-  const boxOf = it => ({ w: it.w, h: it.kind === 'text' ? (elOf(it.id)?.offsetHeight || 60) : it.h });
+  // Text hugs its words: it.w is only the width it wraps at, so measure what's on screen.
+  const contentW = (it, el = elOf(it.id)) => it.kind === 'text' && el ? Math.max(1, el.offsetWidth - 12) : it.w;
+  const boxOf = it => ({ w: contentW(it), h: it.kind === 'text' ? (elOf(it.id)?.offsetHeight || 60) : it.h });
   // World-space bounding box of any item (lines included).
   function bounds(it) {
     if (it.kind === 'line') {
@@ -824,8 +827,8 @@
     if (it.kind === 'line') { el.style.zIndex = it.z || 0; return drawLine(el, it); }
     el.style.left = it.x + 'px';
     el.style.top = it.y + 'px';
-    el.style.width = it.w + 'px';
-    if (it.kind !== 'text') el.style.height = it.h + 'px';
+    if (it.kind === 'text') { el.style.width = 'max-content'; el.style.maxWidth = it.w + 'px'; }
+    else { el.style.width = it.w + 'px'; el.style.height = it.h + 'px'; }
     el.style.zIndex = it.z || 0;
     el.style.transform = it.rot ? `rotate(${it.rot}deg)` : '';
     const ig = el.querySelector('iframe.ig');
@@ -1009,15 +1012,19 @@
     const texts = its.filter(i => i.kind === 'text'), shapes = its.filter(i => i.kind === 'shape');
     const tKey = texts.length ? (new Set(texts.map(i => i.tstyle || 'dark')).size === 1 ? texts[0].tstyle || 'dark' : 'mixed') : '';
     const fKey = !texts.length && shapes.length ? (new Set(shapes.map(i => i.fill || 'grey')).size === 1 ? shapes[0].fill || 'grey' : 'mixed') : '';
-    const sig = `${its.length > 1}:${allLocked}:${tKey}:${fKey}`;
+    const tAlign = texts.length && new Set(texts.map(i => i.align || 'left')).size === 1 ? texts[0].align || 'left' : 'left';
+    const sig = `${its.length > 1}:${allLocked}:${tKey}:${fKey}:${texts.length ? tAlign : ''}`;
     if (sig !== selbarSig) {
       selbarSig = sig;
       const b = (act, inner, title, cls = '') => `<button class="sb${cls}" data-act="${act}" title="${title}" aria-label="${title.split('  ')[0]}">${inner}</button>`;
       const drop = (act, icon, text, title) => b(act, `${icon}<span class="sb-t">${text}</span>${I.chevron}`, title, ' sb-drop');
       const style = tKey ? drop('style', swatch(TEXT_STYLES[tKey] || TEXT_STYLES.dark), 'Text', 'Text type and style')
         : fKey ? drop('style', fillSwatch(SHAPE_FILLS[fKey] || SHAPE_FILLS.grey), 'Colour', 'Shape colour') : '';
+      const cap = a => a[0].toUpperCase() + a.slice(1);
+      const next = ALIGNS[(ALIGNS.indexOf(tAlign) + 1) % ALIGNS.length];
       selbar.innerHTML = [
         style,
+        texts.length ? b('talign', I['align' + cap(tAlign)], `Paragraph: ${tAlign === 'center' ? 'centred' : tAlign} — click for ${next === 'center' ? 'centred' : next}`) : '',
         drop('arrange', I.aL, 'Arrange', 'Align, space evenly, front / back'),
         '<span class="sb-sep"></span>',
         b('lock', allLocked ? I.lock : I.unlock, allLocked ? 'Unlock  ⇧⌘L' : 'Lock position  ⇧⌘L', allLocked ? ' on' : ''),
@@ -1044,6 +1051,7 @@
     const a = b.dataset.act, r = b.getBoundingClientRect();
     const pop = entries => { if (!ctx.hidden && ctx.dataset.from === a) return closeCtx(); openCtx(r.left, r.bottom + 8, entries); ctx.dataset.from = a; };
     if (a === 'lock') return toggleLock();
+    if (a === 'talign') { const cur = selectedItems().find(i => i.kind === 'text')?.align || 'left'; return setTextAlign(ALIGNS[(ALIGNS.indexOf(cur) + 1) % ALIGNS.length]); }
     if (a === 'dup') return duplicate();
     if (a === 'del') return removeSelected();
     if (a === 'arrange') return pop(arrangeEntries());
@@ -1062,7 +1070,8 @@
     if (t && t.projectId === it.projectId && t.kind !== 'line') {
       const el = elOf(t.id);
       const h = t.kind === 'text' ? (el ? el.offsetHeight - 8 : 60) : t.h;
-      return { x: t.x + t.w / 2, y: t.y + h / 2, item: t, w: t.w, h };
+      const w = contentW(t, el);
+      return { x: t.x + w / 2, y: t.y + h / 2, item: t, w, h };
     }
     return { x: end.x, y: end.y };
   }
@@ -1631,11 +1640,11 @@
   const contentH = (it, el) => it.kind === 'text' ? el.offsetHeight - 8 : it.h;
 
   function startResize(e, el, it, corner) {
-    const s = { x: e.clientX, y: e.clientY, w: it.w, h: contentH(it, el) };
+    const s = { x: e.clientX, y: e.clientY, w: contentW(it, el), h: contentH(it, el) };
     const once = recorder();
     const free = it.kind === 'shape' && !SHAPES[it.shape]?.lock;   // rectangle / triangle stretch freely
     const ar = it.kind === 'text' || free ? null : it.w / it.h;
-    const minW = it.kind === 'shape' ? 24 : MIN_W;
+    const minW = it.kind === 'shape' || it.kind === 'text' ? 24 : MIN_W;
     const sx = corner.includes('w') ? -1 : 1, sy = corner.includes('n') ? -1 : 1;
     const th = (it.rot || 0) * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th);
     const R = (x, y) => ({ x: x * cos - y * sin, y: x * sin + y * cos });
@@ -1675,9 +1684,10 @@
       w = Math.max(minW, snapped ? Math.round(w * 100) / 100 : Math.round(w));
       it.w = w;
       let h;
+      if (it.kind === 'text') { el.style.maxWidth = w + 'px'; w = contentW(it, el); }   // narrower wraps; wider stops at the words
       if (ar) h = it.h = snapped ? Math.round(w / ar * 100) / 100 : Math.round(w / ar);
       else if (free) h = it.h = Math.max(24, snapped ? Math.round(hFree * 100) / 100 : Math.round(hFree));
-      else { el.style.width = w + 'px'; h = contentH(it, el); }
+      else h = contentH(it, el);
       const v = R(sx * w / 2, sy * h / 2);
       it.x = Math.round((anchor.x + v.x - w / 2) * 100) / 100;
       it.y = Math.round((anchor.y + v.y - h / 2) * 100) / 100;
@@ -1765,7 +1775,7 @@
     busy(true);
     const snaps = its.map(it => it.kind === 'line'
       ? { it, a: { ...it.a }, b: { ...it.b } }
-      : { it, x: it.x, y: it.y, w: it.w, h: it.kind === 'text' ? null : it.h });
+      : { it, x: it.x, y: it.y, w: contentW(it), h: it.kind === 'text' ? null : it.h });
     const kMin = Math.max(0.05, ...snaps.filter(s => s.it.kind !== 'line').map(s => (s.it.kind === 'text' ? 60 : 24) / s.w));
     const s0 = { x: e.clientX, y: e.clientY };
     const once = recorder();
@@ -2162,7 +2172,7 @@
     return [
       { label: 'Type', row: Object.entries(TEXT).map(([v, t]) => ({ title: t.label, icon: I[v], active: only('variant', v, ''), action: () => setTextVariant(v) })) },
       { label: 'Style', swatch: true, row: Object.entries(TEXT_STYLES).map(([k, st]) => ({ title: st.label, icon: swatch(st), active: only('tstyle', k, 'dark'), action: () => setTextStyle(k) })) },
-      { label: 'Text align', row: ALIGNS.map(a => ({ title: `Align text ${a}`, icon: I['align' + a[0].toUpperCase() + a.slice(1)], active: only('align', a, 'left'), action: () => setTextAlign(a) })) },
+      { label: 'Paragraph', row: ALIGNS.map(a => ({ title: a === 'justify' ? 'Justify' : `Align text ${a}`, icon: I['align' + a[0].toUpperCase() + a.slice(1)], active: only('align', a, 'left'), action: () => setTextAlign(a) })) },
       texts.every(i => i.todo)
         ? { label: 'Remove checkboxes', icon: I.todo, action: () => setTodo(false) }
         : { label: 'Make to-do list', icon: I.todo, action: () => setTodo(true) },

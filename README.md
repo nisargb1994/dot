@@ -14,7 +14,7 @@ An infinite dotted canvas for projects: arrange images, videos, text, shapes and
 - Group projects into folders: **+ Add Folder**, then drag projects onto it (or right-click a project → Move to folder).
 - The black dot in the top-left corner opens your projects (⌘\). Your account and Sign out are at the bottom of that panel.
 - Shapes (square, rectangle, triangle, circle) from the toolbar on the left; right-click a shape to change its colour.
-- Select a text box and press Enter to edit it; right-click text to switch Heading / Subheading / Paragraph or change alignment.
+- Select a text box and press Enter to edit it. Text boxes hug their words; drag the corner narrower and the text wraps onto more lines. The bar's paragraph button cycles left / centre / right / justify.
 - Select several items and drag the corner of the dashed box to scale them together.
 - Instagram post and reel links show the post's preview. Pinterest pin links (pinterest.com/pin/…) show the pin's image.
 - The toolbar on the left: Select, Hand, Arrow, Text (T), Shapes, Upload (U) and Link (K).

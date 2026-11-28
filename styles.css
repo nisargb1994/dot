@@ -208,7 +208,7 @@ svg { display: block; }
 /* ---------- Text (fixed type sizes) ---------- */
 .text { padding: 4px 6px; margin: -4px -6px; border-radius: 6px; color: var(--text); box-sizing: content-box; }
 .text:hover:not(.selected) { box-shadow: 0 0 0 calc(1px * var(--iz, 1)) #cfd1d6; }
-.text .txt { white-space: pre-wrap; overflow-wrap: anywhere; outline: 0; min-height: 1em; }
+.text .txt { white-space: pre-wrap; overflow-wrap: break-word; outline: 0; min-height: 1em; }
 .text .txt:empty::before { content: attr(data-ph); color: var(--faint); }
 .text.editing { background: rgba(255,255,255,.85); }
 .text.editing .txt { user-select: text; -webkit-user-select: text; cursor: text; }
@@ -671,3 +671,6 @@ body.intro-on .dot-btn { visibility: hidden; }
 .text-pop { grid-template-columns: 1fr; }
 .text-pop .sp-item { flex-direction: row; width: 150px; padding: 9px 10px; gap: 10px; font-size: 13px; }
 .text-pop .sp-item svg { width: 18px; height: 18px; }
+
+/* A selected text box sits above its neighbours so its corner handles stay reachable */
+.world:not(.multi) .item.text.selected { z-index: 2147482000 !important; }
